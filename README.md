@@ -106,10 +106,25 @@ bash scripts/run_all.sh                    # seed 0，每輪 2^16 步
 
 總共約 22 小時；`ITERS=32768` 約減半。不同 seed 可以同時在不同 GPU / tmux 視窗跑。
 
+**分工：兩個人各跑一種訓練方法**
+
+`TRAINS` 指定只跑哪一種訓練方法。同一種訓練方法的 random 和 entropy 共用第 0 輪，所以要由同一個人跑。
+
+| 誰 | 跑哪幾格 | 指令 | 預估時間 |
+|---|---|---|---|
+| 組員 A | ① ② + 全部標籤的上限 | `TRAINS=supervised bash scripts/run_all.sh` | 約 8 小時 |
+| 組員 B | ③ ④ | `TRAINS=fixmatch FULL=0 bash scripts/run_all.sh` | 約 14 小時 |
+
+- 兩個人的 `ITERS`、`SEEDS` 必須相同，否則 4 格不能比較（預設都是 2^16 步、seed 0）。
+- 兩邊的結果寫在不同資料夾（`results/supervised_*`、`results/fixmatch_*`），不會互相覆蓋。
+- 各自跑完後 commit `results/` 並 push（先 `git pull --rebase`），再由任一人執行 `python scripts/plot_results.py` 畫圖。
+  圖和 `all_rounds.csv` 不進 git，每個人在自己電腦上重新產生即可。
+- 組員要 push 到這個 repo，需要先被加為 collaborator（Settings → Collaborators）；或用 `scp` 把 `results/` 傳給負責整合的人。
+
 ### 2. 取得結果並畫圖
 
 ```bash
-python scripts/plot_results.py     # -> results/figures/learning_curves.png, gains.png, query_classes.png, summary.md
+python scripts/plot_results.py     # -> results/figures/learning_curves.png, gains.png, query_classes.png, summary.md（不進 git）
 ```
 
 在 ds04 上 commit `results/`（`.pt` 權重已被 `.gitignore` 排除）並 push，或用
