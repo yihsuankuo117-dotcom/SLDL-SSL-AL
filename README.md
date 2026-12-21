@@ -1,0 +1,159 @@
+# SSL × AL：Semi-supervised Learning 與 Active Learning 的 2×2 比較（CIFAR-10）
+
+SLDL 期末專題（主題 6：Learning with limited labels）的整合 Demo。
+前兩個 Demo（[SLDL-Limited-Label](https://github.com/yihsuankuo117-dotcom/SLDL-Limited-Label)）分別示範了
+semi-supervised learning（Demo 1：FixMatch）與 active learning（Demo 2：uncertainty sampling），
+但兩者用的模型不同、無法直接比較。這個 repo 把兩者放進**同一個模型、同一組起始標籤、同樣的標註預算**裡比較。
+
+## Research question
+
+標註預算有限時，「**怎麼用沒標籤的圖**」（semi-supervised）和「**該挑哪些圖來標**」（active learning），
+哪一個幫助比較大？兩者疊加有沒有加成？
+
+|  | Random 挑圖 | Uncertainty（entropy）挑圖 |
+|---|---|---|
+| **Supervised**（只用有標籤的圖） | ① baseline | ② active learning |
+| **FixMatch**（也用沒標籤的圖） | ③ semi-supervised | ④ SSL + AL |
+
+## Setting
+
+| 項目 | 設定 |
+|---|---|
+| 資料 | CIFAR-10：50,000 張訓練圖當作 pool（標籤藏起來，被挑中才揭曉），10,000 張測試圖只用來評估 |
+| 起始標籤 | 250 張，每類 25 張，**和 Demo 1 完全相同的 250 張**（`splits/cifar10_250_seed0.json`）；4 個 cell 都從這裡出發 |
+| 預算 | 250 → 500 → 1,000 → 2,000 張（每輪標註量翻倍，共 4 個點） |
+| 模型 | WRN-28-2（1.5M 參數），**每一輪都從頭訓練**；和 Demo 1、FixMatch 論文相同 |
+| 訓練設定 | FixMatch 論文 Table 2：SGD + Nesterov（0.9），lr 0.03 + cosine decay，weight decay 5e-4，B = 64，μ = 7，τ = 0.95，EMA 0.999；每輪 2^16 = 65,536 步（論文 2^20） |
+| Supervised | 同一個迴圈，只用有標籤的圖（無標籤 loss = 0），步數相同 |
+| FixMatch | 弱增強圖產生偽標籤（信心 ≥ τ 才算），在強增強圖（RandAugment + Cutout）上算 cross-entropy |
+| Random | 從還沒標註的圖中隨機挑 |
+| Entropy | 用這一輪訓練好的 EMA 模型，對還沒標註的圖算 $-\sum_c p(c\mid x)\log p(c\mid x)$，挑最高的 |
+| 評估 | 測試準確率（EMA 權重）；上限：supervised 用全部 50,000 張標籤 |
+
+**公平比較**：同一個 seed 下，4 個 cell 的第 0 輪（250 張）完全相同；同一個訓練方法的第 0 輪只訓練一次，
+random 和 entropy 兩個 cell 共用（`results/<train>_init_seed<seed>_n250/`）。之後兩者唯一的差別就是「挑哪些圖」。
+
+## Repo 結構
+
+```
+SLDL-SSL-AL/
+├── README.md               ← 本檔：問題、設定、執行步驟、結果
+├── requirements.txt
+├── demo_ssl_al.ipynb       ← 7 分鐘 Demo（只讀 results/，不重新訓練，CPU 幾十秒）
+├── ssl_al/
+│   ├── wrn.py              ← WRN-28-2（直接沿用 Demo 1）
+│   ├── randaugment.py      ← FixMatch 的 RandAugment + Cutout（沿用 Demo 1）
+│   ├── data.py             ← CIFAR-10、起始 250 張、弱 / 強增強
+│   ├── trainer.py          ← 訓練一輪：supervised 或 FixMatch（Demo 1 的訓練迴圈）
+│   ├── strategies.py       ← 挑圖：random、entropy（另附 least confidence、margin）
+│   ├── al_loop.py          ← active learning 迴圈：訓練 → 評估 → 挑圖 → 標註 → 下一輪
+│   └── plots.py            ← 表格與圖
+├── scripts/
+│   ├── run_cell.py         ← 跑 2×2 其中一格
+│   ├── run_all.sh          ← 依序跑完 4 格 + full-label 上限 + 畫圖
+│   └── plot_results.py     ← results/figures/*.png 與 summary.md
+├── splits/                 ← 起始 250 張的 index（和 Demo 1 相同）
+└── results/                ← 訓練紀錄與結果（小檔案進 git，權重不進 git）
+```
+
+## 軟體環境
+
+- Python 3.10 以上（測試過 3.12），PyTorch 2.2 以上 + torchvision（GPU 版請依 <https://pytorch.org/get-started/locally/> 安裝）
+- 其他套件：`pip install -r requirements.txt`（numpy、pandas、matplotlib、Pillow、jupyterlab）
+- 本機測試環境：conda `pytorch_img`（Python 3.12、PyTorch 2.11 + CUDA 12.6）
+- 正式訓練：ds04（NVIDIA GB10）
+
+## 資料
+
+CIFAR-10（約 170 MB）第一次執行時由 torchvision 自動下載到 `data/`（不進 git）。
+官方網址：<https://www.cs.toronto.edu/~kriz/cifar.html>。若無法自動下載，手動下載
+`cifar-10-python.tar.gz` 解壓縮到 `data/cifar-10-batches-py/` 即可。
+
+## 執行步驟
+
+### 0. 程式檢查（1–2 分鐘，不需要資料集，CPU / GPU 皆可）
+
+```bash
+python scripts/run_cell.py --train fixmatch --query entropy --synthetic \
+    --budgets 20 40 80 --iters 8 --eval-every 4 --log-every 4 --workers 0 --batch-size 16 --mu 2
+python scripts/plot_results.py --results results_synthetic
+```
+
+### 1. 正式訓練（ds04，GPU）
+
+```bash
+ssh ds04
+source ~/.venv/bin/activate
+git clone https://github.com/yihsuankuo117-dotcom/SLDL-SSL-AL.git && cd SLDL-SSL-AL
+pip install -r requirements.txt
+
+tmux new -s ssl_al
+bash scripts/run_all.sh                    # seed 0，每輪 2^16 步
+# Ctrl-b d 離開；tmux attach -t ssl_al 回來看進度
+```
+
+- 中斷後重新執行**同一個指令**即可：做完的輪次會跳過，做到一半的輪次從 `last.pt` 接續。
+- 也可以單獨跑一格：`python scripts/run_cell.py --train fixmatch --query entropy --seed 0`
+- 想跑短一點：`ITERS=32768 bash scripts/run_all.sh`；多個 seed：`SEEDS="0 1 2" bash scripts/run_all.sh`
+
+**預估時間**（以 Demo 1 在 ds04 上的速度推算，seed 0，每輪 2^16 步）
+
+| 項目 | 每輪 | 輪數 | 小計 |
+|---|---|---|---|
+| FixMatch | 約 2 小時 | 第 0 輪共用 1 次 + random 3 輪 + entropy 3 輪 = 7 | 約 14 小時 |
+| Supervised | 約 1 小時 | 7 | 約 7 小時 |
+| Supervised，全部 50,000 張標籤（上限） | 約 1 小時 | 1 | 約 1 小時 |
+
+總共約 22 小時；`ITERS=32768` 約減半。不同 seed 可以同時在不同 GPU / tmux 視窗跑。
+
+### 2. 取得結果並畫圖
+
+```bash
+python scripts/plot_results.py     # -> results/figures/learning_curves.png, gains.png, query_classes.png, summary.md
+```
+
+在 ds04 上 commit `results/`（`.pt` 權重已被 `.gitignore` 排除）並 push，或用
+`scp -r ds04:~/SLDL-SSL-AL/results ./` 複製回自己電腦。
+
+### 3. Demo notebook（Jupyter Lab，7 分鐘）
+
+```bash
+jupyter lab demo_ssl_al.ipynb
+```
+
+Notebook **只讀 `results/` 的紀錄，不會重新訓練**，CPU 幾十秒內跑完：
+問題與 2×2 → 起始 250 張 → 兩個旋鈕的程式（FixMatch loss、entropy 分數）→ 學習曲線 →
+2×2 表格與「SSL / AL 各自的貢獻」→ AL 挑了哪些圖 → 與論文比較與結論。
+
+## 每一輪輸出的檔案
+
+| 檔案 | 內容 | 進 git？ |
+|---|---|---|
+| `final.json` | 測試準確率、標籤數、有標籤資料的類別分布、訓練時間、超參數 | ✅ |
+| `predictions.npz` | EMA 模型對 test 與全部 50,000 張 train 的機率（float16），下一輪挑圖用 | ✅ |
+| `train_log.csv` / `eval_log.csv` | loss、mask rate、偽標籤正確率 / 測試準確率 | ✅ |
+| `<cell>/curve.csv`、`queries.jsonl`、`queried.npz` | 學習曲線、每輪挑到的類別與模型錯誤率、挑到的 index | ✅ |
+| `model_ema.pt` | 最終 EMA 權重 | ❌ |
+
+## 和論文比較
+
+| 來源 | 方法 | 標籤數 | 測試準確率 |
+|---|---|---|---|
+| FixMatch 論文（Sohn et al., 2020, Table 2，2^20 步，5 folds） | FixMatch (RA) | 250 | 94.93 ± 0.65% |
+| FixMatch 論文 | FixMatch (RA) | 4,000 | 95.74 ± 0.05% |
+| Demo 1（2^16 步，seed 0） | Supervised / FixMatch | 250 | 43.73% / 90.20% |
+| 本 repo | 4 個 cell | 250–2,000 | 見 `results/figures/summary.md` |
+
+本 repo 第 0 輪的 ③④ 用的是和 Demo 1 相同的 250 張、相同的設定，應該接近 Demo 1 的 90.2%
+（資料載入的隨機順序不同，不會完全一樣）。步數只有論文的 1/16，所以會比論文低幾個百分點。
+
+相關論文（SSL 與 AL 結合）：
+- Sohn et al., "FixMatch: Simplifying Semi-Supervised Learning with Consistency and Confidence" (NeurIPS 2020)
+- Lewis and Gale, "A Sequential Algorithm for Training Text Classifiers" (SIGIR 1994)，uncertainty sampling
+- Mittal et al., "Parting with Illusions about Deep Active Learning" (arXiv 2019)
+- Siméoni et al., "Rethinking deep active learning: Using unlabeled data at model training" (ICPR 2020)
+- Gao et al., "Consistency-Based Semi-supervised Active Learning: Towards Minimizing Labeling Cost" (ECCV 2020)
+
+## Results
+
+（ds04 訓練完成後填入 `results/figures/summary.md` 的表格與圖。）

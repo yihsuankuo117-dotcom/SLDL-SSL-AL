@@ -1,0 +1,11 @@
+# data and weights
+data/
+*.pt
+*.pth
+# local runs
+results_synthetic/
+logs/
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.DS_Store

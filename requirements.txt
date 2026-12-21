@@ -1,0 +1,11 @@
+# PyTorch / torchvision: install the build for your machine from https://pytorch.org/get-started/locally/
+# (ds04: already in ~/.venv)
+torch>=2.2
+torchvision>=0.17
+numpy>=1.26
+pandas>=2.1
+matplotlib>=3.8
+Pillow
+jupyterlab
+ipykernel
+nbstripout
