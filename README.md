@@ -158,6 +158,35 @@ TRAINS=fixmatch FULL=0 SEEDS="1" bash scripts/run_all.sh --workers 4
 一般來說，supervised 每步只有 64 張圖、GPU 吃不滿，同時跑 5 個 seed 通常能省下不少時間；
 FixMatch 每步 512 張圖、GPU 比較忙，同時跑 2–3 個比較可能有效。
 
+**多台機器（ds01–ds10，家目錄共用）：一台一個 seed（最快）**
+
+不同機器不共用 GPU / CPU，一台跑一個 seed 就不會互相拖慢。家目錄共用，所以只要 clone 一次，所有機器的結果都直接寫進同一個 `results/`。
+
+1. 在一台機器上 clone，並**先下載好 CIFAR-10**（多台同時下載到同一個 `data/` 可能損壞檔案）：
+   ```bash
+   python -c "from ssl_al.data import load_cifar10; load_cifar10()"
+   ```
+2. 每台先確認能用 GPU（各台架構可能不同，例如 ds04 是 ARM；在 ARM 上建的 venv 不能在 x86 上用）：
+   ```bash
+   ssh ds0X 'source ~/.venv/bin/activate && python -c "import torch; print(torch.cuda.is_available())"'
+   ```
+3. 每台各開一個 tmux、跑一個 seed，加上 `PLOT=0`（避免多台同時寫同一張圖）：
+   ```bash
+   ssh ds01
+   cd ~/SLDL-SSL-AL && source ~/.venv/bin/activate
+   tmux new -s fm0
+   TRAINS=fixmatch FULL=0 PLOT=0 SEEDS="0" bash scripts/run_all.sh
+   ```
+
+| 機器 | 跑什麼 | 預估時間 |
+|---|---|---|
+| ds01–ds05 | FixMatch（③ ④），`SEEDS` 分別為 0–4 | 約 14 小時 |
+| ds06–ds10 | Supervised（① ②），`SEEDS` 分別為 0–4；只有一台用 `FULL=1` | 約 7–10 小時 |
+
+- 每個 seed 只能在一台機器上跑（家目錄共用，兩台跑同一個 seed 會互相覆蓋）。
+- tmux 視窗只存在於啟動它的機器上，回來看要 `ssh` 到同一台再 `tmux attach`；log 則在任一台都能看：`tail -n 2 logs/*.log`。
+- 全部跑完後，在任一台執行一次 `python scripts/plot_results.py`。
+
 ### 2. 取得結果並畫圖
 
 ```bash

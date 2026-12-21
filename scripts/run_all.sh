@@ -6,6 +6,7 @@
 #   TRAINS=fixmatch FULL=0 bash scripts/run_all.sh   # only (3)(4)
 #   ITERS=32768 bash scripts/run_all.sh            # half the steps (about half the time)
 #   SEEDS="0 1 2" bash scripts/run_all.sh          # more seeds
+#   PLOT=0 ...                                     # skip the final plot (several machines sharing one home)
 # Everyone splitting the work must use the same ITERS and SEEDS, or the cells are not comparable.
 # Re-running the same command skips finished rounds and resumes an interrupted one.
 set -euo pipefail
@@ -14,6 +15,7 @@ ITERS=${ITERS:-65536}
 SEEDS=${SEEDS:-0}
 TRAINS=${TRAINS:-"fixmatch supervised"}
 FULL=${FULL:-1}            # 1 = also train the supervised upper bound on all 50,000 labels
+PLOT=${PLOT:-1}            # 1 = run scripts/plot_results.py at the end
 mkdir -p logs
 for seed in $SEEDS; do
   for train in $TRAINS; do
@@ -28,4 +30,6 @@ done
 if [ "$FULL" = "1" ]; then
   python scripts/run_cell.py --full-label --seed 0 --iters "$ITERS" "$@" 2>&1 | tee -a logs/supervised_full_seed0.log
 fi
-python scripts/plot_results.py
+if [ "$PLOT" = "1" ]; then
+  python scripts/plot_results.py
+fi
