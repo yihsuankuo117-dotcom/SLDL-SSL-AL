@@ -121,6 +121,43 @@ bash scripts/run_all.sh                    # seed 0，每輪 2^16 步
   圖和 `all_rounds.csv` 不進 git，每個人在自己電腦上重新產生即可。
 - 組員要 push 到這個 repo，需要先被加為 collaborator（Settings → Collaborators）；或用 `scp` 把 `results/` 傳給負責整合的人。
 
+**多個 seed：依序跑或同時跑**
+
+依序跑（最簡單，一個 tmux 視窗）：
+
+```bash
+TRAINS=supervised SEEDS="0 1 2 3 4" bash scripts/run_all.sh            # ① ②：約 35–50 小時
+TRAINS=fixmatch FULL=0 SEEDS="0 1 2 3 4" bash scripts/run_all.sh       # ③ ④：約 70 小時
+```
+
+同時跑：每個 seed 開一個 tmux 視窗，各跑一個 seed。不同 seed 的結果寫在不同資料夾（`..._seed<k>`），互不影響。
+
+```bash
+tmux new -s fm0     # 每個視窗各執行一行，Ctrl-b d 離開後再開下一個
+TRAINS=fixmatch FULL=0 SEEDS="0" bash scripts/run_all.sh --workers 4
+tmux new -s fm1
+TRAINS=fixmatch FULL=0 SEEDS="1" bash scripts/run_all.sh --workers 4
+# ... fm2、fm3、fm4 同理
+```
+
+- **記憶體通常不是瓶頸**：每個程序約 2–4 GB（supervised）或 5–10 GB（FixMatch，每步 512 張圖），以上為估計值。
+  真正的瓶頸是**同一張 GPU 的運算量**和**做資料增強的 CPU 核心**。
+- **`--workers 4`**：每個程序預設 8 個資料載入 worker；同時跑多個時調低，避免 CPU 核心不夠、互相搶。
+- **全部標籤的上限只要跑一次**：只讓一個視窗用 `FULL=1`（例如跑 seed 0 的 supervised），其他視窗都設 `FULL=0`。
+- **`ITERS` 要一致**：所有視窗、所有組員用同樣的步數。
+- **每個視窗最後都會執行 `plot_results.py`**，只是重畫圖，不影響訓練結果；全部跑完後再執行一次即可。
+
+先實測再決定開幾個（約 10 分鐘）：
+
+1. 只跑 1 個 seed，記下 log 裡的 `ms/step`（例如 130 ms）。
+2. 再開第 2 個視窗跑另一個 seed，看兩邊的 `ms/step`：
+   - 只慢一點（例如 150 ms）→ 同時跑有效，可以再加一個，重複這一步。
+   - 慢了將近一倍（例如 260 ms）→ GPU 已經滿了，同時跑沒有好處，改回依序跑。
+3. 用 `nvidia-smi` 看 GPU 使用率、`htop` 看 CPU：單一程序就接近 100% 的資源，多開幫助不大。
+
+一般來說，supervised 每步只有 64 張圖、GPU 吃不滿，同時跑 5 個 seed 通常能省下不少時間；
+FixMatch 每步 512 張圖、GPU 比較忙，同時跑 2–3 個比較可能有效。
+
 ### 2. 取得結果並畫圖
 
 ```bash
