@@ -1,0 +1,5 @@
+train,query,seed,round,n_labels,test_acc
+supervised,random,3,0,250,0.4050999879837036
+supervised,random,3,1,500,0.5266000032424927
+supervised,random,3,2,1000,0.649399995803833
+supervised,random,3,3,2000,0.7523000240325928

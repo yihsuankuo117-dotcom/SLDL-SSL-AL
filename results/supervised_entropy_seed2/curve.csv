@@ -1,0 +1,5 @@
+train,query,seed,round,n_labels,test_acc
+supervised,entropy,2,0,250,0.41370001435279846
+supervised,entropy,2,1,500,0.5299000144004822
+supervised,entropy,2,2,1000,0.6273000240325928
+supervised,entropy,2,3,2000,0.7723000049591064

@@ -1,0 +1,3 @@
+{"round": 0, "n_before": 250, "k": 250, "picked_class_counts": [33, 26, 30, 23, 26, 20, 21, 20, 16, 35], "picked_wrong_rate": 0.564, "pool_wrong_rate": 0.5678592964824121, "picked_mean_entropy": 0.6304818749572468, "pool_mean_entropy": 0.6029798699395439}
+{"round": 1, "n_before": 500, "k": 500, "picked_class_counts": [44, 44, 48, 53, 57, 54, 48, 52, 52, 48], "picked_wrong_rate": 0.47, "pool_wrong_rate": 0.46763636363636363, "picked_mean_entropy": 0.4893214493287429, "pool_mean_entropy": 0.4806203013976127}
+{"round": 2, "n_before": 1000, "k": 1000, "picked_class_counts": [103, 101, 108, 90, 91, 108, 110, 96, 91, 102], "picked_wrong_rate": 0.391, "pool_wrong_rate": 0.37042857142857144, "picked_mean_entropy": 0.36568351463180576, "pool_mean_entropy": 0.3558581907688827}
