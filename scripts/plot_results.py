@@ -46,7 +46,7 @@ def main():
     fig.tight_layout(); fig.savefig(fig_dir / "gains.png", dpi=150); plt.close(fig)
 
     fig, axes = plt.subplots(1, 4, figsize=(16, 3.2), sharey=True)
-    P.plot_query_classes(res, a.seed, axes)
+    P.plot_query_classes(res, a.seed, axes, max_labels=2000)
     fig.tight_layout(); fig.savefig(fig_dir / "query_classes.png", dpi=150); plt.close(fig)
 
     df.to_csv(res / "all_rounds.csv", index=False)

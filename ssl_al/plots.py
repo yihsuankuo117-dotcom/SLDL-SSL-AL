@@ -146,12 +146,16 @@ def load_queries(results_dir, train, query, seed=0):
     return pd.DataFrame([json.loads(line) for line in f.read_text().splitlines() if line.strip()])
 
 
-def plot_query_classes(results_dir, seed=0, axes=None):
-    """Class distribution of all images bought after round 0, one panel per cell."""
+def plot_query_classes(results_dir, seed=0, axes=None, max_labels=None):
+    """Class distribution of all images bought after round 0, one panel per cell.
+
+    max_labels: only count images bought up to this budget, so cells with longer runs stay comparable."""
     if axes is None:
         _, axes = plt.subplots(1, 4, figsize=(16, 3.2), sharey=True)
     for ax, (train, query) in zip(np.ravel(axes), CELLS):
         q = load_queries(results_dir, train, query, seed)
+        if max_labels is not None and len(q):
+            q = q[q.n_before + q.k <= max_labels]
         ax.set_title(cell_name(train, query), fontsize=9)
         if q.empty:
             ax.text(0.5, 0.5, "no results yet", ha="center", transform=ax.transAxes)
