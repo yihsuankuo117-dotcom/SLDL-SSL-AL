@@ -1,0 +1,39 @@
+{
+  "train": "fixmatch",
+  "query": "entropy",
+  "seed": 0,
+  "init": "balanced",
+  "round": 3,
+  "n_labels": 2000,
+  "test_acc": 0.9204999804496765,
+  "labeled_class_counts": [
+    192,
+    86,
+    283,
+    440,
+    183,
+    337,
+    108,
+    165,
+    98,
+    108
+  ],
+  "labeled_idx_hash": "10578e20bef2aae5",
+  "train_minutes": 112.7,
+  "train_config": {
+    "method": "fixmatch",
+    "iters": 65536,
+    "batch_size": 64,
+    "mu": 7,
+    "lr": 0.03,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "ema": 0.999,
+    "tau": 0.95,
+    "lambda_u": 1.0,
+    "eval_every": 2048,
+    "log_every": 256,
+    "workers": 8,
+    "amp": true
+  }
+}

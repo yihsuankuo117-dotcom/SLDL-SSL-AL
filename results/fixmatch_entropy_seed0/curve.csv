@@ -1,0 +1,5 @@
+train,query,seed,round,n_labels,test_acc
+fixmatch,entropy,0,0,250,0.9075000286102295
+fixmatch,entropy,0,1,500,0.9103999733924866
+fixmatch,entropy,0,2,1000,0.9151999950408936
+fixmatch,entropy,0,3,2000,0.9204999804496765

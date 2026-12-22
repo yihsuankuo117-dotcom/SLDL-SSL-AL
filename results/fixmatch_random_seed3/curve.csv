@@ -1,0 +1,5 @@
+train,query,seed,round,n_labels,test_acc
+fixmatch,random,3,0,250,0.8780999779701233
+fixmatch,random,3,1,500,0.9246000051498413
+fixmatch,random,3,2,1000,0.9275000095367432
+fixmatch,random,3,3,2000,0.9327999949455261
