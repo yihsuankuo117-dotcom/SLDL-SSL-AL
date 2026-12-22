@@ -1,0 +1,39 @@
+{
+  "train": "supervised",
+  "query": "random",
+  "seed": 0,
+  "init": "balanced",
+  "round": 4,
+  "n_labels": 4000,
+  "test_acc": 0.8291000127792358,
+  "labeled_class_counts": [
+    404,
+    375,
+    389,
+    403,
+    414,
+    408,
+    417,
+    406,
+    371,
+    413
+  ],
+  "labeled_idx_hash": "70724b18efd5aa03",
+  "train_minutes": 61.9,
+  "train_config": {
+    "method": "supervised",
+    "iters": 65536,
+    "batch_size": 64,
+    "mu": 7,
+    "lr": 0.03,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "ema": 0.999,
+    "tau": 0.95,
+    "lambda_u": 1.0,
+    "eval_every": 2048,
+    "log_every": 256,
+    "workers": 4,
+    "amp": true
+  }
+}
