@@ -21,7 +21,7 @@ semi-supervised learning（Demo 1：FixMatch）與 active learning（Demo 2：un
 |---|---|
 | 資料 | CIFAR-10：50,000 張訓練圖當作 pool（標籤藏起來，被挑中才揭曉），10,000 張測試圖只用來評估 |
 | 起始標籤 | 250 張，每類 25 張，**和 Demo 1 完全相同的 250 張**（`splits/cifar10_250_seed0.json`）；4 個 cell 都從這裡出發 |
-| 預算 | 250 → 500 → 1,000 → 2,000 張（每輪標註量翻倍，共 4 個點） |
+| 預算 | 250 → 500 → 1,000 → 2,000 張（每輪標註量翻倍，共 4 個點）；①② 另外加跑 4,000、8,000 張 |
 | 模型 | WRN-28-2（1.5M 參數），**每一輪都從頭訓練**；和 Demo 1、FixMatch 論文相同 |
 | 訓練設定 | FixMatch 論文 Table 2：SGD + Nesterov（0.9），lr 0.03 + cosine decay，weight decay 5e-4，B = 64，μ = 7，τ = 0.95，EMA 0.999；每輪 2^16 = 65,536 步（論文 2^20） |
 | Supervised | 同一個迴圈，只用有標籤的圖（無標籤 loss = 0），步數相同 |
@@ -187,6 +187,20 @@ FixMatch 每步 512 張圖、GPU 比較忙，同時跑 2–3 個比較可能有�
 - tmux 視窗只存在於啟動它的機器上，回來看要 `ssh` 到同一台再 `tmux attach`；log 則在任一台都能看：`tail -n 2 logs/*.log`。
 - 全部跑完後，在任一台執行一次 `python scripts/plot_results.py`。
 
+**加跑 4,000 和 8,000 張（只有 ① ②）**
+
+在上面的訓練完成後執行。已完成的輪次會顯示 `[skip]`，直接從 4,000 張接著跑：
+
+```bash
+TRAINS=supervised FULL=0 SEEDS="0 1 2 3 4" bash scripts/run_all.sh \
+    --budgets 250 500 1000 2000 4000 8000 --workers 4
+```
+
+- `--budgets` 要列出完整的預算，不能只寫 `4000 8000`，否則會被當成新的起始標籤數。
+- 每輪實測約 21 分鐘（單獨跑一個 seed 時，supervised，2^16 步）；每個 seed 多 4 輪，約 1.5 小時。
+- repo 裡的結果，250–2,000 張用 `--workers 8`（預設），4,000 和 8,000 張用 `--workers 4`。
+  worker 數會改變資料增強的隨機順序，所以重跑的數字會有小幅差異；同一個標籤數下 random 和 entropy 的設定相同。
+
 ### 2. 取得結果並畫圖
 
 ```bash
@@ -223,7 +237,8 @@ Notebook **只讀 `results/` 的紀錄，不會重新訓練**，CPU 幾十秒內
 | FixMatch 論文（Sohn et al., 2020, Table 2，2^20 步，5 folds） | FixMatch (RA) | 250 | 94.93 ± 0.65% |
 | FixMatch 論文 | FixMatch (RA) | 4,000 | 95.74 ± 0.05% |
 | Demo 1（2^16 步，seed 0） | Supervised / FixMatch | 250 | 43.73% / 90.20% |
-| 本 repo | 4 個 cell | 250–2,000 | 見 `results/figures/summary.md` |
+| 本 repo（2^16 步，5 seeds） | ① ② Supervised | 250–8,000 | 見下方 Results |
+| 本 repo | ③ ④ FixMatch | 250–2,000 | 訓練中 |
 
 本 repo 第 0 輪的 ③④ 用的是和 Demo 1 相同的 250 張、相同的設定，應該接近 Demo 1 的 90.2%
 （資料載入的隨機順序不同，不會完全一樣）。步數只有論文的 1/16，所以會比論文低幾個百分點。
@@ -237,4 +252,30 @@ Notebook **只讀 `results/` 的紀錄，不會重新訓練**，CPU 幾十秒內
 
 ## Results
 
-（ds04 訓練完成後填入 `results/figures/summary.md` 的表格與圖。）
+### ① ② Supervised：random 與 entropy
+
+測試準確率（%），5 個 seed（0–4）的平均 ± 標準差。差距是同一個 seed 的 entropy − random（百分點），
+p 值來自配對 t 檢定（未做多重比較校正）。
+
+| 標籤數 | ① Random | ② Entropy | 差距 | entropy 較高的 seed | p |
+|---|---|---|---|---|---|
+| 250 | 41.43 ± 2.66 | （共用同一個模型） | – | – | – |
+| 500 | 52.12 ± 1.34 | 46.70 ± 6.55 | −5.42 ± 6.83 | 1/5 | 0.15 |
+| 1,000 | 64.24 ± 2.00 | 63.73 ± 1.58 | −0.51 ± 1.81 | 2/5 | 0.56 |
+| 2,000 | 75.70 ± 0.70 | 75.59 ± 2.90 | −0.11 ± 3.07 | 4/5 | 0.94 |
+| 4,000 | 82.21 ± 0.54 | 83.92 ± 0.85 | +1.71 ± 1.00 | 5/5 | 0.02 |
+| 8,000 | 86.83 ± 0.28 | 89.76 ± 0.22 | +2.93 ± 0.45 | 5/5 | 0.0001 |
+
+上限：supervised 用全部 50,000 張標籤為 94.30%（seed 0）。
+
+- **標籤少時（500–2,000 張），看不出 entropy 比 random 好。** 500 張時平均較低，主要來自 seed 0 和 seed 3
+  （約 39.5%），差異未達統計顯著。250 張的模型挑出的圖有 83–87% 是它自己判斷錯的，類別也不平均，
+  和 active learning 的冷啟動（cold start）現象一致。
+- **標籤夠多時（4,000 張以上），entropy 在 5 個 seed 都較好。** 8,000 張的差距很明確；
+  4,000 張在校正 5 次比較後（Bonferroni）p 約 0.09，證據較弱。
+
+### ③ ④ FixMatch 與完整的 2×2
+
+（訓練完成後補上。③④ 的預算是 250–2,000 張，所以 2×2 的比較以這個範圍為主。）
+
+完整表格與圖：執行 `python scripts/plot_results.py`，輸出在 `results/figures/`。
